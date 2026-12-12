@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{font:13px/1.55 Inter,system-ui,sans-serif;color:#192b3f;margin:24px;background:#fff}h1{font-size:20px;line-height:1.3;margin:0 0 8px}p{margin:0 0 14px}label.drop{position:relative;display:flex;justify-content:center;align-items:center;min-height:80px;border:1.5px dashed #739b91;border-radius:8px;background:#f1f8f5;cursor:pointer;font-weight:600}input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.drop:focus-within{outline:2px solid #267b65}.drop.over{background:#dcf3e7}#files{min-height:24px;margin:8px 0;color:#42576a;overflow-wrap:anywhere}button{font:inherit;font-weight:600;border:0;color:#fff;background:#192b3f;border-radius:6px;padding:9px 16px;width:100%;cursor:pointer}button:disabled{background:#798691;cursor:default}#feedback{margin-top:9px;color:#274b43}#measure{position:fixed;top:0;left:-20000px;visibility:hidden;pointer-events:none} 
+</style>
+<h1>Impor desain login</h1>
+<p>Pilih berkas SVG GadaiKuy untuk membuat layar dengan teks yang dapat diedit serta komponen formulir.</p>
+<label class="drop" id="drop">Pilih atau letakkan berkas SVG<input type="file" id="picker" accept=".svg,image/svg+xml" multiple></label>
+<p id="files"></p>
+<button id="submit" disabled>Impor ke kanvas</button>
+<p id="feedback" role="status" aria-live="polite"></p>
+<div id="measure"></div>
+<script>
+const picker = document.querySelector('#picker');
+const drop = document.querySelector('#drop');
+const submit = document.querySelector('#submit');
+const feedback = document.querySelector('#feedback');
+const measure = document.querySelector('#measure');
+let files = [];
+function selectFiles(selection) {
+  files = Array.from(selection).filter(f => f.name.toLowerCase().endsWith('.svg'));
+  document.querySelector('#files').textContent = files.map(f => f.name).join(', ');
+  submit.disabled = !files.length;
+  feedback.textContent = '';
+}
+picker.onchange = () => selectFiles(picker.files);
+drop.ondragover = event => { event.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = event => { event.preventDefault(); drop.classList.remove('over'); selectFiles(event.dataTransfer.files); };
+const rectOf = (el, origin) => {
+  const box = el.getBoundingClientRect();
+  return { x: box.left - origin.left, y: box.top - origin.top, w: box.width, h: box.height };
+};
+async function readScreen(file) {
+  const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
+  const svg = doc.documentElement;
+  if (svg.localName !== 'svg' || doc.querySelector('parsererror')) throw Error('SVG rusak: '+file.name);
+  if (svg.querySelector('script,foreignObject,iframe,style,animate,animateTransform,set')) throw Error('Gunakan SVG asli dalam paket GadaiKuy.');
+  for (const node of [svg,...svg.querySelectorAll('*')]) {
+    for (const attr of node.attributes) {
+      if (attr.localName.startsWith('on') || (attr.localName === 'href' && !/^(#|data:image\/(png|jpeg|webp);base64,)/i.test(attr.value)) || /url\(\s*['"]?(?!#)[a-z]+:/i.test(attr.value)) {
+        throw Error('SVG harus memuat aset lokal yang disematkan.');
+      }
+    }
+  }
+  const mounted = document.importNode(svg, true);
+  measure.replaceChildren(mounted);
+  const origin = mounted.getBoundingClientRect();
+  const texts = [];
+  for (const node of mounted.querySelectorAll('text')) {
+    if (node.closest('defs,mask,clipPath')) continue;
+    const style = getComputedStyle(node);
+    const box = rectOf(node, origin);
+    const match = style.fill.match(/[\d.]+/g);
+    if (!match || !node.textContent.trim()) continue;
+    const v = node.getCTM();
+    const scale = Math.hypot(v.a,v.b);
+    texts.push({...box, value:node.textContent, anchor:style.textAnchor,
+      family:style.fontFamily.split(',')[0].replace(/["']/g,'').trim(), weight:parseInt(style.fontWeight)||400,
+      size:parseFloat(style.fontSize)*scale, spacing:(parseFloat(style.letterSpacing)||0)*scale,
+      color:match.slice(0,3).map(Number), alpha:parseFloat(style.fillOpacity)*parseFloat(style.opacity),
+      group:node.closest('g[id]')?.id || ''});
+    node.remove();
+  }
+  const images = [];
+  for (const node of mounted.querySelectorAll('image')) {
+    if (node.closest('defs,mask,clipPath')) continue;
+    const source = node.getAttribute('href') || node.getAttributeNS('http://www.w3.org/1999/xlink','href');
+    if (!source || !source.startsWith('data:image/')) continue;
+    const binary = atob(source.slice(source.indexOf(',')+1));
+    const bytes = Uint8Array.from(binary,ch => ch.charCodeAt(0));
+    images.push({...rectOf(node,origin), bytes, name:node.id || 'Ilustrasi perisai'});
+    node.remove();
+  }
+  const result = {name:file.name.replace(/\.svg$/i,''), w:origin.width, h:origin.height, texts, images, geometry:new XMLSerializer().serializeToString(mounted)};
+  measure.replaceChildren();
+  if (!result.w || !result.h || !texts.length) throw Error('Berkas harus berisi layar GadaiKuy dengan teks SVG.');
+  return result;
+}
+submit.onclick = async () => {
+  submit.disabled = true;
+  feedback.textContent = 'Membaca berkas…';
+  try {
+    const screens = [];
+    for (const file of files) screens.push(await readScreen(file));
+    feedback.textContent = 'Menyiapkan lapisan di Figma…';
+    parent.postMessage({pluginMessage:{type:'import', screens}},'*');
+  } catch (error) {
+    measure.replaceChildren();
+    feedback.textContent = error.message;
+    submit.disabled = false;
+  }
+};
+window.onmessage = event => {
+  const message = event.data.pluginMessage;
+  if (message?.type === 'error') { feedback.textContent = message.detail; submit.disabled = false; }
+};
+</script></html>
