@@ -62,3 +62,31 @@ small{display:block;margin-top:5px;font-size:.8rem}.align-right{text-align:right
         animation: none;
     }
 }
+
+/* Floating Animation GadaiKuy */
+@keyframes portal-float {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .portal-art {
+        position: relative;
+        overflow: hidden;
+        background-image: none;
+    }
+
+    .portal-art::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: url("../assets/security-hero.webp")
+                    center / contain no-repeat;
+        animation: portal-float 5s ease-in-out;
+    }
+}
