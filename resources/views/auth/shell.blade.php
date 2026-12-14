@@ -20,8 +20,7 @@
     @auth
         <a href="{{ route('dashboard') }}">Dashboard</a>
     @else
-        <a href="{{ route('login') }}">Portal Petugas</a>
-        <a href="{{ route('login') }}">Portal Admin</a>
+        <a href="{{ route('login') }}">Portal admin dan petugas</a>
     @endauth
 </nav>
 </header>
