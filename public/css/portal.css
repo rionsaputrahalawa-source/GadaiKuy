@@ -41,3 +41,24 @@ small{display:block;margin-top:5px;font-size:.8rem}.align-right{text-align:right
 .mini-icon{display:grid;place-items:center;width:36px;height:36px;background:#e0f4ed;color:#205d50;border-radius:9px;font-size:1.4rem}
 .public-footer{border-top:1px solid var(--line);gap:12px;color:#60707b;font-size:.8rem}
 @media(max-width:750px){.portal-hero{grid-template-columns:1fr}.hero-copy{padding:32px 28px 0}.portal-art{min-height:180px;mask-image:linear-gradient(to bottom,transparent,#000 20%)}.service-grid{grid-template-columns:1fr}.portal-main{width:min(100% - 28px,1220px);padding:18px 0 32px}.form-card{padding:26px}.public-nav{padding:15px 18px}.public-nav nav{gap:14px}.public-nav nav a{font-size:.8rem}.public-footer{flex-wrap:wrap}.auth-main{padding:28px 0}}
+
+/* Animasi fade in GadaiKuy */
+@keyframes portal-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .portal-main {
+        animation: portal-fade-in 600ms ease-out;
+    }
+
+    .portal-main:focus-within {
+        animation: none;
+    }
+}
